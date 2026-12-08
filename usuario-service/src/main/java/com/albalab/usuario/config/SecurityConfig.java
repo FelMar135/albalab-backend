@@ -56,6 +56,9 @@ public class SecurityConfig {
                 .authorizeHttpRequests(auth -> auth
                         .requestMatchers(HttpMethod.OPTIONS, "/**").permitAll()
                         .requestMatchers("/api/auth/**", "/actuator/health", "/actuator/health/**").permitAll()
+                        .requestMatchers("/api/usuarios/me").hasAnyAuthority("SCOPE_USER", "SCOPE_CATALOGO", "SCOPE_SOPORTE")
+                        .requestMatchers(HttpMethod.GET, "/api/usuarios").hasAnyAuthority("SCOPE_ADMIN", "SCOPE_SOPORTE")
+                        .requestMatchers("/api/usuarios", "/api/usuarios/*", "/api/usuarios/*/rol").hasAuthority("SCOPE_ADMIN")
                         .anyRequest().authenticated())
                 .oauth2ResourceServer(oauth2 -> oauth2.jwt(Customizer.withDefaults()));
         return http.build();

@@ -47,7 +47,10 @@ public class SecurityConfig {
                         .pathMatchers(HttpMethod.GET, "/api/colaboradores").hasAuthority("SCOPE_ADMIN")
                         .pathMatchers(HttpMethod.PUT, "/api/colaboradores/**").hasAuthority("SCOPE_ADMIN")
                         .pathMatchers(HttpMethod.DELETE, "/api/colaboradores/**").hasAuthority("SCOPE_ADMIN")
-                        .pathMatchers("/api/productos/**").hasAuthority("SCOPE_ADMIN")
+                        .pathMatchers("/api/productos/**").hasAnyAuthority("SCOPE_ADMIN", "SCOPE_CATALOGO")
+                        .pathMatchers("/api/usuarios/me").hasAnyAuthority("SCOPE_USER", "SCOPE_CATALOGO", "SCOPE_SOPORTE")
+                        .pathMatchers(HttpMethod.GET, "/api/usuarios").hasAnyAuthority("SCOPE_ADMIN", "SCOPE_SOPORTE")
+                        .pathMatchers("/api/usuarios", "/api/usuarios/*", "/api/usuarios/*/rol").hasAuthority("SCOPE_ADMIN")
                         .anyExchange().authenticated())
                 .oauth2ResourceServer(oauth2 -> oauth2.jwt(Customizer.withDefaults()))
                 .build();

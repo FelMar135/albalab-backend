@@ -302,11 +302,18 @@ Todas las rutas se consumen a traves del gateway en `http://localhost:9090`.
 | --- | --- | --- |
 | POST | `/api/auth/registro` | Publico |
 | POST | `/api/auth/login` | Publico |
-| GET | `/api/usuarios` | Autenticado |
-| GET | `/api/usuarios/me` | Autenticado |
-| GET | `/api/usuarios/{id}` | Autenticado |
-| PUT | `/api/usuarios/{id}` | Autenticado |
-| DELETE | `/api/usuarios/{id}` | Autenticado |
+| POST | `/api/auth/recuperacion` | Público |
+| POST | `/api/auth/recuperacion/confirmar` | Público, requiere código vigente |
+| GET | `/api/usuarios` | ADMIN o SOPORTE |
+| GET / PUT | `/api/usuarios/me` | USER, CATALOGO o SOPORTE |
+| GET / PUT / DELETE | `/api/usuarios/{id}` | ADMIN |
+| PUT | `/api/usuarios/{id}/rol` | ADMIN |
+
+`PUT /api/usuarios/me` recibe `{"nombre":"Nombre visible"}`. El correo de inicio de sesión permanece asociado a la cuenta y el ID se obtiene del JWT.
+
+Un administrador puede asignar `USER`, `CATALOGO` o `SOPORTE` con `PUT /api/usuarios/{id}/rol`, por ejemplo con `{"rol":"CATALOGO"}`. `CATALOGO` puede gestionar productos y `SOPORTE` puede consultar cuentas. Los permisos de un JWT emitido se mantienen hasta que expire. Volver a iniciar sesión obtiene los permisos nuevos. Las cuentas administrativas se gestionan en `admin-service`.
+
+Para recuperar una contraseña, configurar `MAIL_HOST`, `MAIL_PORT`, `MAIL_USERNAME`, `MAIL_PASSWORD` y, si corresponde, `MAIL_FROM` en `usuario-service`. La solicitud recibe `{"email":"correo@example.com"}`. La confirmación recibe `{"email":"correo@example.com","codigo":"01234567","password":"NuevaContraseña8"}`. Registro y recuperación requieren al menos ocho caracteres, una letra y un número. El código es de ocho dígitos, vence en 15 minutos y se invalida al usarlo. Tras cinco intentos incorrectos debe vencer antes de solicitar otro. En despliegues fuera del entorno de pruebas, usar HTTPS para los flujos de autenticación.
 
 ### Administradores
 
@@ -486,8 +493,33 @@ Iniciar MySQL/MariaDB en `localhost:3306`. Las bases se crean automaticamente:
 - `albalab_colaboradores`
 - `albalab_productos`
 - `albalab_webpay`
+- `albalab_historial`
 
-### 6. Levantar cada microservicio
+### 6. Iniciar los siete servicios en Windows
+
+Inicia **MySQL** en XAMPP y ejecuta desde la raíz del backend:
+
+```powershell
+.\start-all.bat
+```
+
+El script arranca los servicios en segundo plano, reutiliza los que ya responden `UP` y comprueba la salud de los siete. Si falla alguno, devuelve un código de error e indica dónde revisar los registros en `target/start-all/`. Configura `JAVA_HOME` con el JDK 21 si el JDK de la terminal es otro.
+
+Para probar la recuperación por correo, define las variables SMTP **antes** de arrancar `usuario-service`. Ejemplo para un proveedor SMTP con STARTTLS en el puerto 587:
+
+```powershell
+$env:MAIL_HOST = Read-Host 'Servidor SMTP'
+$env:MAIL_PORT = '587'
+$env:MAIL_USERNAME = Read-Host 'Usuario SMTP'
+$mailSecret = Read-Host 'Contraseña SMTP o contraseña de aplicación' -AsSecureString
+$env:MAIL_PASSWORD = [System.Net.NetworkCredential]::new('', $mailSecret).Password
+.\start-all.bat
+Remove-Item Env:MAIL_PASSWORD
+```
+
+`MAIL_FROM` es opcional y usa `MAIL_USERNAME` por defecto. Si `usuario-service` ya estaba en ejecución, reinícialo para que lea las variables nuevas. Para la prueba desde Android, usa una cuenta de prueba con acceso al buzón, solicita el código, cambia la contraseña y confirma que puedes iniciar sesión con la nueva. Si una credencial real se compartió en el historial Git, revócala en el proveedor de correo.
+
+#### Arranque manual alternativo
 
 Ejecutar cada servicio en una terminal distinta:
 
@@ -518,6 +550,11 @@ cd webpay-service
 
 ```bat
 cd product-service
+.\mvnw.cmd spring-boot:run -s ..\configuracion-maven\settings.xml
+```
+
+```bat
+cd historial-service
 .\mvnw.cmd spring-boot:run -s ..\configuracion-maven\settings.xml
 ```
 
@@ -559,15 +596,7 @@ En `RetrofitClient.kt` de la app, usar esa IP:
 private const val HOST = "IP_DEL_PC_DUOC"
 ```
 
-Luego recompilar el APK. El telefono y el PC deben estar en la misma red.
-Tambien se deben permitir en el firewall los puertos:
-
-- `9090`
-- `9091`
-- `9092`
-- `9093`
-- `9094`
-- `9095`
+Luego recompila el APK. Para un teléfono por Wi-Fi, el dispositivo debe poder alcanzar el gateway en `9090` y el servicio de administración en `9092`. El gateway accede a los demás servicios y la app no necesita conexión directa a sus puertos. Si pruebas mediante USB, sigue la configuración ADB del [README de Android](https://github.com/Matiiki/AlbaLab-Mobile#3-configurar-la-ip-del-backend-en-android).
 
 ### 10. Maven especial del proyecto
 

@@ -8,6 +8,8 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import com.albalab.usuario.dto.ActualizarUsuarioRequest;
+import com.albalab.usuario.dto.ActualizarPerfilRequest;
+import com.albalab.usuario.dto.CambiarRolRequest;
 import com.albalab.usuario.dto.LoginRequest;
 import com.albalab.usuario.dto.LoginResponse;
 import com.albalab.usuario.dto.MensajeResponse;
@@ -97,6 +99,20 @@ public class UsuarioService {
     }
 
     @Transactional
+    public UsuarioResponse actualizarPerfil(Long id, ActualizarPerfilRequest request) {
+        Usuario usuario = buscarPorId(id);
+        usuario.setNombre(request.nombre().strip());
+        return UsuarioResponse.from(usuario);
+    }
+
+    @Transactional
+    public UsuarioResponse cambiarRol(Long id, CambiarRolRequest request) {
+        Usuario usuario = buscarPorId(id);
+        usuario.setRole(request.rol().name());
+        return UsuarioResponse.from(usuario);
+    }
+
+    @Transactional
     public UsuarioResponse actualizar(Long id, ActualizarUsuarioRequest request) {
         Usuario usuario = buscarPorId(id);
         String email = normalizarEmail(request.email());
@@ -106,12 +122,18 @@ public class UsuarioService {
             throw new CorreoDuplicadoException("El correo ya esta registrado");
         }
 
+        boolean cambiaEmail = !usuario.getEmail().equals(email);
+        boolean cambiaPassword = request.password() != null && !request.password().isBlank();
         usuario.setEmail(email);
-        if (request.password() != null && !request.password().isBlank()) {
+        if (cambiaPassword) {
             usuario.setPassword(passwordEncoder.encode(request.password()));
         }
 
-        return UsuarioResponse.from(usuarioRepository.save(usuario));
+        UsuarioResponse respuesta = UsuarioResponse.from(usuarioRepository.save(usuario));
+        if (cambiaEmail || cambiaPassword) {
+            usuarioRepository.invalidarRecuperacion(id);
+        }
+        return respuesta;
     }
 
     @Transactional

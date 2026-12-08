@@ -8,14 +8,20 @@ public record UsuarioResponse(
         Long id,
         String email,
         String role,
-        Instant fechaCreacion
+        Instant fechaCreacion,
+        String nombre
 ) {
+    public UsuarioResponse(Long id, String email, String role, Instant fechaCreacion) {
+        this(id, email, role, fechaCreacion, null);
+    }
+
     public static UsuarioResponse from(Usuario usuario) {
         return new UsuarioResponse(
                 usuario.getId(),
                 usuario.getEmail(),
                 usuario.getRole(),
-                usuario.getFechaCreacion()
+                usuario.getFechaCreacion(),
+                usuario.getNombre()
         );
     }
 }

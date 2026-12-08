@@ -27,6 +27,17 @@ class UsuarioDtoTest {
     }
 
     @Test
+    void registroYRecuperacionExigenUnaLetraYUnNumero() {
+        String email = "usuario@albalab.cl";
+        for (String password : new String[]{"12345678", "SoloLetras"}) {
+            assertInvalido(new RegistroRequest(email, password), "password");
+            assertInvalido(new ConfirmarRecuperacionRequest(email, "01234567", password), "password");
+        }
+        assertValido(new RegistroRequest(email, "Ñandú123"));
+        assertValido(new ConfirmarRecuperacionRequest(email, "01234567", "Ñandú123"));
+    }
+
+    @Test
     void debeAceptarUnLoginValido() {
         assertValido(new LoginRequest("usuario@albalab.cl", "Usuario1234"));
     }

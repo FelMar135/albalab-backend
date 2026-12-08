@@ -18,7 +18,13 @@ import com.albalab.usuario.dto.LoginRequest;
 import com.albalab.usuario.dto.LoginResponse;
 import com.albalab.usuario.dto.MensajeResponse;
 import com.albalab.usuario.dto.RegistroRequest;
+import com.albalab.usuario.service.RecuperacionService;
 import com.albalab.usuario.service.UsuarioService;
+import org.springframework.web.server.ResponseStatusException;
+import org.springframework.http.HttpStatus;
+
+import static org.mockito.Mockito.doThrow;
+import static org.mockito.Mockito.verify;
 
 @WebMvcTest(AuthController.class)
 @AutoConfigureMockMvc(addFilters = false)
@@ -29,6 +35,33 @@ class AuthControllerTest {
 
     @MockitoBean
     private UsuarioService usuarioService;
+
+    @MockitoBean
+    private RecuperacionService recuperacion;
+
+    @Test
+    void debeAceptarSolicitudSinConfirmarQueLaCuentaExiste() throws Exception {
+        mockMvc.perform(post("/api/auth/recuperacion")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"email":"usuario@albalab.cl"}
+                                """))
+                .andExpect(status().isAccepted());
+        verify(recuperacion).solicitar("usuario@albalab.cl");
+    }
+
+    @Test
+    void debeResponder400CuandoElCodigoYaNoEsValido() throws Exception {
+        doThrow(new ResponseStatusException(HttpStatus.BAD_REQUEST, "El código venció"))
+                .when(recuperacion).confirmar(any());
+        mockMvc.perform(post("/api/auth/recuperacion/confirmar")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"email":"usuario@albalab.cl","codigo":"01234567","password":"Nueva1234"}
+                                """))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.detail").value("El código venció"));
+    }
 
     @Test
     void debeRegistrarUsuario() throws Exception {
